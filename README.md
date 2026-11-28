@@ -1,2 +1,53 @@
 # kestrel-bay-inventory-planner
 A purchasing intelligence system for Kestrel Bay Seafood that forecasts demand, predicts stockouts, identifies excess inventory, and provides explainable purchasing recommendations.
+
+
+## Assumptions
+
+- Use Monday, November 16, 2026 as the business date for every MVP calculation. Use the latest whole inventory snapshot on or before that date, November 15 in the supplied data. Display the snapshot date separately from the business date.
+- Purchasing covers frozen items. Normalize item codes and statuses, map `A` to active, and exclude `ZZ*`, `DISC`, and `Discontinued`. Provisionally include frozen, nonlegacy items with a blank status and flag them for Dana. Map `Sal-Por6` to the complete active `SAL-POR6` record after checking that pack, unit, vendor, and shelf life agree. Flag any other conflicting master records for review.
+- Pool New Bedford, Providence, and Harbor for buying decisions. Exclude QA-HOLD, DAMAGED, and expired lots from available supply. Treat negative on-hand rows as reconciliation exceptions and flag affected recommendations as provisional. Exclude positive lots with missing expiry until verified. For standard sales, a lot is eligible while it has at least six calendar months remaining. Flag the six-month boundary and shorter-dated stock for review, and model lots aging out of standard availability during the projection. Treat near-date stock as a disposition opportunity. Report Harbor exposure by lot and quantity pending pallet counts and the storage rate.
+- Use the item's selling unit for planning and show original units in the drill-down. Convert between cases and pounds only when net case weight is known. Interpret `#` as pounds and `10/2#` as ten two-pound packs, pending Dana's confirmation. Convert kilograms to pounds and flag any unknown pack or catch-weight conversion that affects planning. Preserve fractional quantities until order presentation and round case recommendations up to whole cases. Vendor minimums and multiples need confirmation.
+- Treat positive, paid, external invoiced shipments as historical demand, keyed by ship date through the business date. Parse ISO dates and explicit US month/day/year dates. Exclude credits, samples, transfers and cancellations, and record an auditable exclusion for cruise order `SO-245503`. Keep open orders as commitments by scheduled ship date, treating overdue commitments as due immediately. Use booked quantities to cover forecast demand in the same weekly bucket and add only the unbooked forecast remainder. Show commitments and forecast separately.
+- For future receipts, use deduplicated open PO lines with a positive ordered-minus-received balance. Use a confirmed ETA when available, otherwise provisionally use the later of the export ETA and order date plus effective lead time for future-dated lines. Show overdue lines as unscheduled inbound until Dana gives an ETA. Preserve original dates and show the planning date and its basis. Count each exact duplicate line once and flag conflicting duplicates for review.
+- Use 84 days for Bien Xanh and show the 70–84 day range. Use 42 days for Austral Frío, 14 days for Maritime Northern Pack, and 21 days for the Maine vendor's two-to-three-week range. Use valid source lead times for other purchasing vendors and flag missing values. Provisionally use 14 days of demand as safety stock for overseas imports, seven for Canada, and zero additional days for domestic vendors. Use a seven-day review cycle. Keep lead times and buffers editable with a recorded reason.
+- Start with a weekly baseline adjusted for holiday shellfish, Lent whitefish, and slower frozen summer demand. The sales history contains approximately one annual cycle, so review event factors with Dana and back off to a recent baseline where history is sparse. Flag low-confidence or missing demand instead of treating a missing forecast as zero.
+- Define excess as standard-sale supply above forecast need through the lead time, review cycle, and safety-stock period, after accounting for commitments and lot eligibility. Report near-date and expired inventory separately to avoid counting it twice. Show excess and shortage quantities in the item's selling unit. A handled action records Dana's note and status while preserving visible stockout risk. Count a manually reported order as inbound only when quantity, unit, and ETA are supplied, and reconcile it explicitly against a later matching PO.
+
+
+## Local development
+
+Run these commands from the repository root in PowerShell. Python 3.11 and Node.js 24 were used for setup.
+
+### Backend and PostgreSQL
+
+```powershell
+Set-Location backend
+python -m venv .venv
+& .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Create an empty PostgreSQL database in pgAdmin. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` in `backend/.env` to match your local instance. For a password containing spaces or a literal `#`, enclose the value in quotes. Git ignores the local `.env`. Keep `.env.example` free of secrets.
+
+From `backend`, start FastAPI:
+
+```powershell
+& .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+Open [FastAPI docs](http://127.0.0.1:8000/docs) or call `/api/health` to check the app. Call `/api/health/db` to verify PostgreSQL with a read-only query. It returns HTTP 503 if the connection or query fails.
+
+Alembic uses the same database settings as FastAPI. From `backend`, run `& .\.venv\Scripts\python.exe -m alembic heads` to check the migration directory or `& .\.venv\Scripts\python.exe -m alembic current` to check the connected database's revision. The migration directory starts empty and will receive its first revision when data models are added.
+
+### Frontend
+
+In a second terminal, from the repository root:
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open [the React app](http://localhost:5173). In development, Vite forwards `/api` requests to FastAPI on port 8000.
