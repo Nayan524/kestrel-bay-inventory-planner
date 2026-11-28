@@ -5,6 +5,7 @@ from app.database import Base, engine
 from app.models.customer import Customer  # noqa: F401
 from app.models.inventory_on_hand import InventoryOnHand  # noqa: F401
 from app.models.item import Item  # noqa: F401
+from app.models.sales_line import SalesLine  # noqa: F401
 from app.models.vendor import Vendor  # noqa: F401
 
 target_metadata = Base.metadata
