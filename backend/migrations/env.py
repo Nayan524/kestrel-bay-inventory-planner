@@ -3,6 +3,7 @@ from alembic import context
 from app.config import settings
 from app.database import Base, engine
 from app.models.customer import Customer  # noqa: F401
+from app.models.inventory_on_hand import InventoryOnHand  # noqa: F401
 from app.models.item import Item  # noqa: F401
 from app.models.vendor import Vendor  # noqa: F401
 
