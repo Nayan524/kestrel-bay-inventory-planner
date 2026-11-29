@@ -78,6 +78,16 @@ def case_weight_in_pounds(pack_size: str | None) -> Decimal | None:
     return weight
 
 
+def normalize_quantity(
+    quantity: Decimal, source_unit: str, target_unit: str, case_weight: Decimal | None
+) -> Decimal | None:
+    if source_unit == target_unit:
+        return quantity
+    if case_weight is None or {source_unit, target_unit} != {"CS", "LB"}:
+        return None
+    return quantity / case_weight if source_unit == "LB" else quantity * case_weight
+
+
 def _evaluate_lot(
     lot: InventoryOnHand,
     selling_unit: str,
@@ -102,13 +112,11 @@ def _evaluate_lot(
         status = LotStatus.EXPIRED
     elif lot.expiry_date < minimum_expiry:
         status = LotStatus.INSUFFICIENT_SHELF_LIFE
-    elif lot.uom == selling_unit:
-        return InventoryLotResult(lot, LotStatus.SELLABLE, lot.qty)
-    elif case_weight is None or {lot.uom, selling_unit} != {"CS", "LB"}:
-        status = LotStatus.UNRELIABLE_CONVERSION
     else:
-        quantity = lot.qty / case_weight if lot.uom == "LB" else lot.qty * case_weight
-        return InventoryLotResult(lot, LotStatus.SELLABLE, quantity)
+        quantity = normalize_quantity(lot.qty, lot.uom, selling_unit, case_weight)
+        if quantity is not None:
+            return InventoryLotResult(lot, LotStatus.SELLABLE, quantity)
+        status = LotStatus.UNRELIABLE_CONVERSION
 
     return InventoryLotResult(lot, status, None)
 

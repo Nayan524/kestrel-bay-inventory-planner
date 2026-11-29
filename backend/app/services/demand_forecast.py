@@ -8,7 +8,7 @@ from statistics import median
 from dateutil.easter import easter
 
 from app.repositories.purchasing import PurchasingData, PurchasingItemData
-from app.services.sellable_inventory import case_weight_in_pounds
+from app.services.sellable_inventory import case_weight_in_pounds, normalize_quantity
 
 WEEK = timedelta(weeks=1)
 MIN_BASELINE_SALES_WEEKS = 4
@@ -84,14 +84,11 @@ def _weekly_shipments(
             or line.order_no == "SO-245503"
         ):
             continue
-        if line.uom == selling_unit:
-            quantities[week] += line.qty
-        elif pack_weight is not None and {line.uom, selling_unit} == {"CS", "LB"}:
-            quantities[week] += (
-                line.qty / pack_weight if line.uom == "LB" else line.qty * pack_weight
-            )
-        else:
+        quantity = normalize_quantity(line.qty, line.uom, selling_unit, pack_weight)
+        if quantity is None:
             unreliable.add(week)
+        else:
+            quantities[week] += quantity
     for week in unreliable:
         del quantities[week]
     return quantities, tuple(sorted(unreliable))
