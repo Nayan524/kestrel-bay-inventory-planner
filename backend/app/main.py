@@ -3,10 +3,12 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.database import engine
+from app.routers.inventory import router as inventory_router
 from app.routers.purchasing import router as purchasing_router
 
 app = FastAPI(title="Kestrel Bay Inventory Planner")
 app.include_router(purchasing_router)
+app.include_router(inventory_router)
 
 
 @app.get("/api/health")

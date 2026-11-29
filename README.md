@@ -19,6 +19,10 @@ A purchasing intelligence system for Kestrel Bay Seafood that forecasts demand, 
 
 - The purchasing API reads sales history from November 1, 2025 and uses a shared horizon of at least 13 forecast weeks. Extend it to cover each estimated arrival, order coverage window, and safety buffer.
 
+- Inventory coverage counts complete calendar days from the planning date before opening sellable stock first fails to meet daily seasonal demand, including booked orders counted once. Use the shared FEFO and shelf-life rules with no incoming receipts. When stock covers the full horizon, report the number of days as a lower bound. When demand data is incomplete, report only the complete days before the first gap. A complete horizon with zero demand has no finite coverage estimate.
+
+- The excess inventory API uses an eight-week coverage window by default. Set `coverage_weeks` to a whole number from 1 through 104 to change it. Project opening stock through at least the window end and the latest date a sellable lot can age out. Calculate excess from opening lots still on hand after the coverage window, subtracting the quantity projected to age out later from each of those lots. Use the season-adjusted daily demand schedule and no incoming POs. Expired, already short-dated, future at-risk and sellable excess quantities are separate categories. Harbor figures are part of the SKU totals. Physical inventory sums positive warehouse balances with verified conversions, including expired and short-dated stock. Hold and damaged lots remain visible but do not contribute to the warehouse totals. Missing conversions make the affected totals partial. If incomplete demand could change the projected lot outcomes, leave excess and at-risk quantities unknown. Harbor storage costs are unavailable without pallet counts and rates.
+
 ## Local development
 
 Run these commands from the repository root in PowerShell. Python 3.11 and Node.js 24 were used for setup.

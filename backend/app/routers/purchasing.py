@@ -1,13 +1,11 @@
-from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
 
-from app.database import SessionLocal
-from app.repositories.purchasing import PurchasingData, load_purchasing_data
+from app.repositories.purchasing import PurchasingData
+from app.routers.dependencies import load_planning_data
 from app.schemas.purchasing import (
     DailyDemandDetail,
     DatedQuantity,
@@ -21,7 +19,7 @@ from app.schemas.purchasing import (
     RecommendationSummary,
 )
 from app.services.demand_forecast import Season
-from app.services.purchasing_plan import HISTORY_START, PLANNING_DATE, SkuRecommendation, build_purchasing_plan
+from app.services.purchasing_plan import SkuRecommendation, build_purchasing_plan
 from app.services.purchasing_urgency import Urgency
 from app.services.sellable_inventory import REVIEW_STATUSES, LotStatus
 
@@ -41,15 +39,6 @@ LOT_EXCLUSIONS = {
 URGENCY_ORDER = {
     Urgency.CRITICAL: 0, Urgency.ORDER_THIS_CYCLE: 1, Urgency.NEEDS_REVIEW: 2, Urgency.NO_ACTION: 3,
 }
-
-
-def _session() -> Iterator[Session]:
-    with SessionLocal() as session:
-        yield session
-
-
-def _load(session: Annotated[Session, Depends(_session)]) -> PurchasingData:
-    return load_purchasing_data(session, planning_date=PLANNING_DATE, history_start=HISTORY_START)
 
 
 def _summary(result: SkuRecommendation) -> RecommendationSummary:
@@ -165,7 +154,7 @@ def _order_calculation(result: SkuRecommendation) -> OrderCalculation:
 
 
 @router.get("", response_model=RecommendationList)
-def list_recommendations(data: Annotated[PurchasingData, Depends(_load)]) -> RecommendationList:
+def list_recommendations(data: Annotated[PurchasingData, Depends(load_planning_data)]) -> RecommendationList:
     summaries = [_summary(result) for result in build_purchasing_plan(data).values()]
     summaries.sort(key=lambda item: (
         URGENCY_ORDER[item.urgency], item.projected_stockout_date or date.max, item.item_code
@@ -179,7 +168,7 @@ def list_recommendations(data: Annotated[PurchasingData, Depends(_load)]) -> Rec
 
 @router.get("/{item_code}", response_model=RecommendationDetail)
 def get_recommendation(
-    item_code: str, data: Annotated[PurchasingData, Depends(_load)]
+    item_code: str, data: Annotated[PurchasingData, Depends(load_planning_data)]
 ) -> RecommendationDetail:
     sku = item_code.strip().upper()
     if sku not in data.by_sku:

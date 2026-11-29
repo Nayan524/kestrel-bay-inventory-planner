@@ -31,18 +31,35 @@ class ProjectedInventoryDay:
 
 
 @dataclass(frozen=True)
+class ProjectedLotQuantity:
+    lot_no: str
+    location: str
+    day: date
+    quantity: Decimal
+
+
+@dataclass(frozen=True)
 class StockoutProjection:
     selling_unit: str
     projection_end: date
     projected_stockout_date: date | None
     days: tuple[ProjectedInventoryDay, ...]
     requires_review: bool
+    aged_out_lots: tuple[ProjectedLotQuantity, ...] = ()
+    lots_at_cutoff: tuple[ProjectedLotQuantity, ...] = ()
 
 
 @dataclass
 class _AvailableLot:
     expiry_date: date | None
     quantity: Decimal
+    lot_no: str | None = None
+    location: str | None = None
+
+    def record(self, day: date) -> ProjectedLotQuantity | None:
+        if self.lot_no is None or self.location is None:
+            return None
+        return ProjectedLotQuantity(self.lot_no, self.location, day, self.quantity)
 
 
 def _fulfill(lots: deque[_AvailableLot], demand: Decimal) -> Decimal:
@@ -65,6 +82,7 @@ def _simulate_sku(
     inventory: SellableInventory,
     demand: DailyDemandSchedule,
     incoming: IncomingPurchaseOrders,
+    lot_cutoff: date | None,
 ) -> StockoutProjection:
     if inventory.quantity is None:
         return StockoutProjection(inventory.selling_unit, projection_end, None, (), True)
@@ -75,10 +93,12 @@ def _simulate_sku(
             expiry = entry.lot.expiry_date
             if expiry is None:
                 raise ValueError("Opening sellable lots must have an expiry date")
-            known_lots.append((expiry, entry.sellable_quantity))
-    lots = deque(
-        _AvailableLot(expiry, quantity) for expiry, quantity in sorted(known_lots)
-    )
+            known_lots.append(
+                _AvailableLot(expiry, entry.sellable_quantity, entry.lot.lot_no, entry.lot.location)
+            )
+    lots = deque(sorted(known_lots, key=lambda lot: (lot.expiry_date, lot.quantity)))
+    aged_out_lots = []
+    lots_at_cutoff = ()
     backlog = ZERO
     first_shortage = None
     requires_review = inventory.requires_review or any(
@@ -98,7 +118,10 @@ def _simulate_sku(
             expiry = lots[0].expiry_date
             if expiry is None or expiry >= cutoff:
                 break
-            aged_out += lots.popleft().quantity
+            expired_lot = lots.popleft()
+            aged_out += expired_lot.quantity
+            if lot_cutoff is not None and (event := expired_lot.record(day)) is not None:
+                aged_out_lots.append(event)
 
         daily = demand.by_date.get(day)
         booked = daily.booked_quantity if daily is not None else ZERO
@@ -127,6 +150,8 @@ def _simulate_sku(
         )
 
         opening_quantity = days[-1].ending_quantity
+        if day == lot_cutoff:
+            lots_at_cutoff = tuple(event for lot in lots if (event := lot.record(day)) is not None)
 
     return StockoutProjection(
         selling_unit=inventory.selling_unit,
@@ -134,6 +159,8 @@ def _simulate_sku(
         projected_stockout_date=first_shortage,
         days=tuple(days),
         requires_review=requires_review,
+        aged_out_lots=tuple(aged_out_lots),
+        lots_at_cutoff=lots_at_cutoff,
     )
 
 
@@ -144,6 +171,7 @@ def simulate_stockouts(
     sellable_inventory: Mapping[str, SellableInventory],
     daily_demand: Mapping[str, DailyDemandSchedule],
     incoming_orders: Mapping[str, IncomingPurchaseOrders],
+    lot_cutoff: date | None = None,
 ) -> dict[str, StockoutProjection]:
     """Project the first day known demand exceeds eligible stock for each SKU."""
     if projection_end < planning_date:
@@ -163,6 +191,7 @@ def simulate_stockouts(
             inventory=inventory,
             demand=demand,
             incoming=incoming,
+            lot_cutoff=lot_cutoff,
         )
     return results
 
