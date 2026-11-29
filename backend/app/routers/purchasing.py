@@ -75,13 +75,14 @@ def _summary(result: SkuRecommendation) -> RecommendationSummary:
         urgency=result.urgency.status,
         requires_review=result.urgency.requires_review,
         suggested_action=result.urgency.suggested_action,
+        eligibility=result.source.eligibility,
     )
 
 
 def _warnings(result: SkuRecommendation) -> list[str]:
     warnings = []
-    if result.source.item.status is None:
-        warnings.append("Item status is blank. The SKU is provisionally included.")
+    if result.source.eligibility is not None:
+        warnings.extend(result.source.eligibility.warnings)
     if result.inventory.quantity is None:
         warnings.append("No inventory snapshot is available on or before the planning date.")
     for entry in result.inventory.lots:

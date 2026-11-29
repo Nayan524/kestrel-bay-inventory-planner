@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -25,12 +25,14 @@ def _classify(
     projection: StockoutProjection,
     arrival: NewOrderArrival,
     recommendation: PurchaseQuantityRecommendation,
+    eligibility_review: bool,
 ) -> UrgencyClassification:
     stockout_date = projection.projected_stockout_date
     arrival_date = arrival.arrival_date
     quantity = recommendation.quantity
     requires_review = (
-        projection.requires_review
+        eligibility_review
+        or projection.requires_review
         or arrival.requires_review
         or recommendation.requires_review
         or quantity is None
@@ -53,10 +55,12 @@ def classify_purchasing_urgency(
     projections: Mapping[str, StockoutProjection],
     arrivals: Mapping[str, NewOrderArrival],
     recommendations: Mapping[str, PurchaseQuantityRecommendation],
+    *,
+    eligibility_review_skus: Collection[str] = (),
 ) -> dict[str, UrgencyClassification]:
     """Classify each SKU, keeping review flags visible even for critical shortages."""
     return {
-        sku: _classify(projection, arrivals[sku], recommendations[sku])
+        sku: _classify(projection, arrivals[sku], recommendations[sku], sku in eligibility_review_skus)
         for sku, projection in projections.items()
     }
 

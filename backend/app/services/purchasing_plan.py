@@ -72,7 +72,13 @@ def build_purchasing_plan(
     purchases = calculate_purchase_quantities(
         projection, arrivals, safety, coverage_days=coverage_days
     )
-    urgency = classify_purchasing_urgency(projection, arrivals, purchases)
+    eligibility_review_skus = {
+        sku for sku, group in data.by_sku.items()
+        if group.eligibility is not None and group.eligibility.requires_review
+    }
+    urgency = classify_purchasing_urgency(
+        projection, arrivals, purchases, eligibility_review_skus=eligibility_review_skus
+    )
     return {
         sku: SkuRecommendation(
             group, inventory[sku], forecast[sku], demand[sku], incoming[sku],

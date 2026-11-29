@@ -10,6 +10,8 @@ from dateutil.easter import easter
 from app.repositories.purchasing import PurchasingData, PurchasingItemData
 from app.services.sellable_inventory import case_weight_in_pounds, normalize_quantity
 
+from app.services.sku_eligibility import is_qualifying_shipment
+
 WEEK = timedelta(weeks=1)
 MIN_BASELINE_SALES_WEEKS = 4
 BASELINE_HALF_LIFE_WEEKS = 8
@@ -91,14 +93,7 @@ def _weekly_shipments(
     for record in group.invoiced_sales:
         line = record.line
         week = _week_start(line.ship_date)
-        if (
-            week not in quantities
-            or line.status != "INVOICED"
-            or line.qty <= 0
-            or line.ext_price <= 0
-            or record.customer_type == "INTERNAL"
-            or line.order_no == "SO-245503"
-        ):
+        if week not in quantities or not is_qualifying_shipment(line, record.customer_type):
             continue
         quantity = normalize_quantity(line.qty, line.uom, selling_unit, pack_weight)
         if quantity is None:

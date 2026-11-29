@@ -9,6 +9,7 @@ from app.services.purchase_quantity import PreArrivalShortage
 from app.services.purchasing_urgency import Urgency
 from app.services.safety_stock import SafetyStock
 from app.services.sellable_inventory import LotStatus
+from app.services.sku_eligibility import SkuEligibility
 from app.services.stockout_projection import ProjectedInventoryDay
 
 
@@ -38,6 +39,7 @@ class RecommendationSummary(BaseModel):
     urgency: Urgency
     requires_review: bool
     suggested_action: str | None
+    eligibility: SkuEligibility | None = None
 
 
 class PlanningDates(BaseModel):

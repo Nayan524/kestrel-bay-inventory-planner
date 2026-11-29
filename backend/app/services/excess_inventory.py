@@ -22,6 +22,7 @@ from app.services.sellable_inventory import (
     minimum_sellable_expiry,
     normalize_quantity,
 )
+from app.services.sku_eligibility import SkuEligibility
 from app.services.stockout_projection import ROUNDING_RESIDUE, StockoutProjection
 
 DEFAULT_COVERAGE_WEEKS = 8
@@ -65,6 +66,7 @@ class ExcessInventoryItem(InventoryQuantities):
     lots: tuple[ExcessInventoryLot, ...]
     recommended_actions: tuple[str, ...]
     data_quality_warnings: tuple[str, ...]
+    eligibility: SkuEligibility | None = None
 
 
 @dataclass(frozen=True)
@@ -135,8 +137,8 @@ def _build_item(
     aged_out = {(lot.location, lot.lot_no): lot for lot in projection.aged_out_lots}
     pack_weight = case_weight_in_pounds(item.pack_size)
     warnings = []
-    if item.status is None:
-        warnings.append("The item has a blank status and is provisionally included.")
+    if group.eligibility is not None:
+        warnings.extend(group.eligibility.warnings)
     if not snapshot_available:
         warnings.append("No inventory snapshot is available.")
     if forecast.weekly_baseline is None:
@@ -207,6 +209,7 @@ def _build_item(
         lots=lot_details,
         recommended_actions=_actions(total, harbor),
         data_quality_warnings=tuple(warnings),
+        eligibility=group.eligibility,
     )
 
 

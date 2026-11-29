@@ -10,6 +10,13 @@ from app.models.item import Item
 from app.models.purchase_order import PurchaseOrder
 from app.models.sales_line import SalesLine
 from app.models.vendor import Vendor
+from app.services.sku_eligibility import (
+    DANA_CONFIRMED_DISCONTINUED,
+    DEFAULT_INACTIVITY_DAYS,
+    SkuEligibility,
+    assess_sku_eligibility,
+    is_qualifying_shipment,
+)
 
 
 @dataclass(frozen=True)
@@ -32,6 +39,7 @@ class PurchasingItemData:
     invoiced_sales: list[SalesRecord] = field(default_factory=list)
     open_commitments: list[SalesRecord] = field(default_factory=list)
     open_purchase_orders: list[IncomingPurchaseOrder] = field(default_factory=list)
+    eligibility: SkuEligibility | None = None
 
 
 @dataclass(frozen=True)
@@ -43,18 +51,21 @@ class PurchasingData:
 
 
 def load_purchasing_data(
-    session: Session, *, planning_date: date, history_start: date
+    session: Session, *, planning_date: date, history_start: date,
+    inactivity_days: int = DEFAULT_INACTIVITY_DAYS,
 ) -> PurchasingData:
     """Load source records for purchasing without aggregating their quantities."""
     if history_start > planning_date:
         raise ValueError("history_start must be on or before planning_date")
 
+    if inactivity_days < 1:
+        raise ValueError("inactivity_days must be positive")
     item_query = (
         select(Item, Vendor)
         .join(Vendor, Item.vendor_code == Vendor.vendor_code)
         .where(
             Item.storage == "FROZEN",
-            or_(Item.status == "ACTIVE", Item.status.is_(None)),
+            Item.item_code.not_in(DANA_CONFIRMED_DISCONTINUED),
             ~Item.item_code.startswith("ZZ"),
         )
         .order_by(Item.item_code)
@@ -113,6 +124,17 @@ def load_purchasing_data(
             group.open_commitments.append(record)
         else:
             group.invoiced_sales.append(record)
+
+    for sku, group in by_sku.items():
+        last_ship_date = max(
+            (record.line.ship_date for record in group.invoiced_sales
+             if is_qualifying_shipment(record.line, record.customer_type)),
+            default=None,
+        )
+        group.eligibility = assess_sku_eligibility(
+            sku, group.item.status, last_ship_date, planning_date,
+            inactivity_days=inactivity_days,
+        )
 
     purchase_order_query = (
         select(PurchaseOrder, Vendor)
