@@ -23,6 +23,11 @@ class ProjectedInventoryDay:
     ending_backlog: Decimal
     lost_sales: Decimal | None
     demand_complete: bool
+    opening_quantity: Decimal = ZERO
+
+    @property
+    def available_before_demand(self) -> Decimal:
+        return self.opening_quantity + self.incoming_quantity - self.aged_out_quantity
 
 
 @dataclass(frozen=True)
@@ -80,6 +85,7 @@ def _simulate_sku(
         not receipt.is_scheduled for receipt in incoming.receipts
     )
     days = []
+    opening_quantity = inventory.quantity
     for offset in range((projection_end - planning_date).days + 1):
         day = planning_date + timedelta(days=offset)
         arrivals = incoming.by_arrival_date.get(day, ZERO)
@@ -116,8 +122,11 @@ def _simulate_sku(
                 ending_backlog=backlog,
                 lost_sales=lost_sales,
                 demand_complete=demand_complete,
+                opening_quantity=opening_quantity,
             )
         )
+
+        opening_quantity = days[-1].ending_quantity
 
     return StockoutProjection(
         selling_unit=inventory.selling_unit,

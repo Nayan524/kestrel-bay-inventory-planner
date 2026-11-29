@@ -25,6 +25,8 @@ class PurchaseQuantityRecommendation:
     quantity: Decimal | None
     pre_arrival_shortage: PreArrivalShortage | None
     requires_review: bool
+    peak_shortage: Decimal | None = None
+    closing_requirement: Decimal | None = None
 
 
 def _recommend_for_sku(
@@ -91,6 +93,8 @@ def _recommend_for_sku(
         quantity=quantity,
         pre_arrival_shortage=pre_arrival_shortage,
         requires_review=projection.requires_review,
+        peak_shortage=peak_shortage,
+        closing_requirement=closing_requirement,
     )
 
 

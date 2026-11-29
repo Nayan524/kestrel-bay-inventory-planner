@@ -25,9 +25,17 @@ class DailyDemand:
 
 
 @dataclass(frozen=True)
+class BookedCommitment:
+    line: SalesLine
+    due_date: date
+    normalized_quantity: Decimal | None
+
+
+@dataclass(frozen=True)
 class DailyDemandSchedule:
     selling_unit: str
     by_date: dict[date, DailyDemand]
+    commitments: tuple[BookedCommitment, ...] = ()
 
 
 def calculate_daily_demand(
@@ -41,6 +49,7 @@ def calculate_daily_demand(
         booked: dict[date, Decimal] = defaultdict(Decimal)
         unresolved: dict[date, list[SalesLine]] = defaultdict(list)
         seen_lines: set[tuple[str, int]] = set()
+        commitments = []
 
         for record in group.open_commitments:
             line = record.line
@@ -52,6 +61,7 @@ def calculate_daily_demand(
             seen_lines.add(key)
             due_date = max(line.ship_date, data.planning_date)
             quantity = normalize_quantity(line.qty, line.uom, selling_unit, case_weight)
+            commitments.append(BookedCommitment(line, due_date, quantity))
             if quantity is None:
                 unresolved[due_date].append(line)
             else:
@@ -88,6 +98,8 @@ def calculate_daily_demand(
                         booked.get(day, ZERO), quantity, tuple(unresolved.get(day, ()))
                     )
 
-        schedules[sku] = DailyDemandSchedule(selling_unit, dict(sorted(by_date.items())))
+        schedules[sku] = DailyDemandSchedule(
+            selling_unit, dict(sorted(by_date.items())), tuple(commitments)
+        )
     return schedules
 

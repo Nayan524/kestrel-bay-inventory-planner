@@ -38,6 +38,20 @@ class WeeklyDemand:
 
 
 @dataclass(frozen=True)
+class HistoricalWeeklySales:
+    week_start: date
+    quantity: Decimal | None
+    season: Season
+
+
+@dataclass(frozen=True)
+class SeasonalAdjustment:
+    season: Season
+    factor: Decimal
+    estimated: bool
+
+
+@dataclass(frozen=True)
 class DemandForecast:
     selling_unit: str
     weekly_baseline: Decimal | None
@@ -45,6 +59,8 @@ class DemandForecast:
     baseline_sales_weeks: int
     unreliable_conversion_weeks: tuple[date, ...]
     weeks: tuple[WeeklyDemand, ...]
+    historical_weeks: tuple[HistoricalWeeklySales, ...] = ()
+    seasonal_adjustments: tuple[SeasonalAdjustment, ...] = ()
 
 
 def _week_start(day: date) -> date:
@@ -156,7 +172,11 @@ def forecast_weekly_demand(
                 seasonal[season].append((week, quantity))
         for season, ratio in _seasonal_ratios(seasonal, regular).items():
             seasonal_samples[season].append(ratio)
-        sku_history[sku] = (category, regular, unreliable)
+        history = tuple(
+            HistoricalWeeklySales(week, quantities.get(week), _season(week, category))
+            for week in history_weeks
+        )
+        sku_history[sku] = (category, regular, unreliable, history)
 
     factors = {
         season: median(samples)
@@ -165,7 +185,7 @@ def forecast_weekly_demand(
     }
     upcoming_weeks = tuple(forecast_start + index * WEEK for index in range(forecast_weeks))
     results = {}
-    for sku, (category, regular, unreliable) in sku_history.items():
+    for sku, (category, regular, unreliable, history) in sku_history.items():
         sales_weeks = sum(quantity > 0 for quantity in regular.values())
         baseline = (
             _weighted_baseline(regular, forecast_start)
@@ -185,6 +205,11 @@ def forecast_weekly_demand(
                     seasonal_factor_estimated=season in factors,
                 )
             )
+        applicable_seasons = [Season.SUMMER]
+        if category in HOLIDAY_CATEGORIES:
+            applicable_seasons.append(Season.HOLIDAY)
+        if category in LENT_CATEGORIES:
+            applicable_seasons.append(Season.LENT)
         results[sku] = DemandForecast(
             selling_unit=data.by_sku[sku].item.sell_uom,
             weekly_baseline=baseline,
@@ -192,6 +217,11 @@ def forecast_weekly_demand(
             baseline_sales_weeks=sales_weeks,
             unreliable_conversion_weeks=unreliable,
             weeks=tuple(weeks),
+            historical_weeks=history,
+            seasonal_adjustments=tuple(
+                SeasonalAdjustment(season, factors.get(season, Decimal(1)), season in factors)
+                for season in applicable_seasons
+            ),
         )
     return results
 

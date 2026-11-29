@@ -17,6 +17,8 @@ A purchasing intelligence system for Kestrel Bay Seafood that forecasts demand, 
 
 - The daily stockout projection adds scheduled receipts before same-day demand. Opening stock is consumed by earliest expiry first and falls out of availability below six calendar months remaining. Incoming PO balances have no lot expiry, so the projection uses them after stock with known expiry and keeps them eligible through the projection horizon. Unfilled bookings carry forward as backlog. Unfilled unbooked forecast is lost demand.
 
+- The purchasing API reads sales history from November 1, 2025 and uses a shared horizon of at least 13 forecast weeks. Extend it to cover each estimated arrival, order coverage window, and safety buffer.
+
 ## Local development
 
 Run these commands from the repository root in PowerShell. Python 3.11 and Node.js 24 were used for setup.
