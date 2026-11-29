@@ -15,6 +15,8 @@ A purchasing intelligence system for Kestrel Bay Seafood that forecasts demand, 
 - Define excess as standard-sale supply above forecast need through the lead time, review cycle, and safety-stock period, after accounting for commitments and lot eligibility. Report near-date and expired inventory separately to avoid counting it twice. Show excess and shortage quantities in the item's selling unit. A handled action records Dana's note and status while preserving visible stockout risk. Count a manually reported order as inbound only when quantity, unit, and ETA are supplied, and reconcile it explicitly against a later matching PO.
 
 
+- The daily stockout projection adds scheduled receipts before same-day demand. Opening stock is consumed by earliest expiry first and falls out of availability below six calendar months remaining. Incoming PO balances have no lot expiry, so the projection uses them after stock with known expiry and keeps them eligible through the projection horizon. Unfilled bookings carry forward as backlog. Unfilled unbooked forecast is lost demand.
+
 ## Local development
 
 Run these commands from the repository root in PowerShell. Python 3.11 and Node.js 24 were used for setup.
