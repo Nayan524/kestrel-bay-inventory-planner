@@ -105,7 +105,7 @@ def calculate_incoming_purchase_orders(
                 continue
 
             quantity = normalize_quantity(outstanding, line.uom, selling_unit, case_weight)
-            confirmed_date = confirmed_arrivals.get(key)
+            confirmed_date = confirmed_arrivals.get(key, line.confirmed_arrival_date)
             arrival_date, basis = _effective_arrival(order, data.planning_date, confirmed_date)
             receipts.append(
                 PurchaseOrderReceipt(

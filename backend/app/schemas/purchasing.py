@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from app.services.demand_forecast import HistoricalWeeklySales, SeasonalAdjustment, WeeklyDemand
 from app.services.incoming_purchase_orders import ArrivalBasis
 from app.services.purchase_quantity import PreArrivalShortage
+from app.services.purchasing_plan import OverduePoShortage
 from app.services.purchasing_urgency import Urgency
 from app.services.safety_stock import SafetyStock
 from app.services.sellable_inventory import LotStatus
@@ -40,6 +41,7 @@ class RecommendationSummary(BaseModel):
     requires_review: bool
     suggested_action: str | None
     eligibility: SkuEligibility | None = None
+    overdue_po_shortage: OverduePoShortage | None = None
 
 
 class PlanningDates(BaseModel):

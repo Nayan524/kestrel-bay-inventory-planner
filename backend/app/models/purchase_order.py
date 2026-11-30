@@ -19,6 +19,10 @@ class PurchaseOrder(Base):
             name="ck_purchase_orders_expected_on_or_after_order",
         ),
         CheckConstraint(
+            "confirmed_arrival_date >= order_date",
+            name="ck_purchase_orders_confirmed_on_or_after_order",
+        ),
+        CheckConstraint(
             "qty_ordered > 0", name="ck_purchase_orders_qty_ordered_positive"
         ),
         CheckConstraint(
@@ -66,3 +70,4 @@ class PurchaseOrder(Base):
     incoterms: Mapped[str] = mapped_column(Text)
     container_no: Mapped[str | None] = mapped_column(Text)
     buyer: Mapped[str] = mapped_column(Text)
+    confirmed_arrival_date: Mapped[date | None] = mapped_column(Date)

@@ -76,6 +76,7 @@ def _summary(result: SkuRecommendation) -> RecommendationSummary:
         requires_review=result.urgency.requires_review,
         suggested_action=result.urgency.suggested_action,
         eligibility=result.source.eligibility,
+        overdue_po_shortage=result.overdue_po_shortage,
     )
 
 
@@ -135,6 +136,8 @@ def _order_calculation(result: SkuRecommendation) -> OrderCalculation:
         explanation = "Order enough to cover the largest shortage during the coverage period and leave the safety stock target at the end."
     if purchase.pre_arrival_shortage is not None:
         explanation += " A new order cannot cover demand that falls short before it arrives."
+    if result.overdue_po_shortage is not None:
+        explanation += " Overdue PO quantities could cover the first shortage if the stock arrives in time."
     if result.urgency.suggested_action:
         explanation += f" {result.urgency.suggested_action}"
 

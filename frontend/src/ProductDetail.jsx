@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { purchasingUrl, useApi } from './api'
+import { useEffect, useRef, useState } from 'react'
+import { purchasingUrl, updatePurchaseOrderEta, useApi } from './api'
 import { DataTable, Empty, Icon, RequestState, StatusBadge } from './components'
 import { dateLabel, hasQuantity, label, locations, quantity, stockoutLabel, unavailable } from './format'
 
@@ -88,7 +88,45 @@ function DemandSections({ demand, show }) {
   )
 }
 
-export function ProductAnalysis({ data }) {
+function PurchaseOrderEtaEditor({ order, planningDate, onSaved }) {
+  const [date, setDate] = useState(order.confirmed_arrival_date ?? '')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  async function save(value) {
+    setSaving(true)
+    setError('')
+    try {
+      await updatePurchaseOrderEta(order.po_no, order.line_no, value)
+      onSaved()
+    } catch (failure) {
+      setError(failure.message)
+      setSaving(false)
+    }
+  }
+
+  return (
+    <details className="eta-editor">
+      <summary>{order.confirmed_arrival_date ? 'Edit confirmed ETA' : 'Confirm ETA'}</summary>
+      <form onSubmit={(event) => { event.preventDefault(); save(date) }}>
+        <label>
+          Confirmed arrival
+          <input type="date" required min={planningDate} value={date}
+            onChange={(event) => setDate(event.target.value)} disabled={saving} />
+        </label>
+        <div className="eta-actions">
+          <button type="submit" className="button" disabled={saving}>{saving ? 'Saving…' : 'Save ETA'}</button>
+          {order.confirmed_arrival_date && (
+            <button type="button" className="button" disabled={saving} onClick={() => save(null)}>Clear ETA</button>
+          )}
+        </div>
+        {error && <p role="alert" className="critical-text">{error}</p>}
+      </form>
+    </details>
+  )
+}
+
+export function ProductAnalysis({ data, onEtaSaved }) {
   const row = data.summary
   const order = data.order_calculation
   const shortage = order.pre_arrival_shortage
@@ -171,6 +209,11 @@ export function ProductAnalysis({ data }) {
             ['Recorded ETA', (entry) => dateLabel(entry.original_eta, true)],
             ['Planning ETA', (entry) => entry.included_in_dated_supply ? dateLabel(entry.effective_arrival_date, true) : 'Unscheduled'],
             ['Basis', (entry) => label(entry.arrival_basis)],
+            ['Confirmed ETA', (entry) => entry.confirmed_arrival_date
+              ? dateLabel(entry.confirmed_arrival_date, true) : 'Unconfirmed'],
+            ['Update ETA', (entry) => (
+              <PurchaseOrderEtaEditor order={entry} planningDate={data.planning_date} onSaved={onEtaSaved} />
+            )],
           ]}
         />
       </Section>
@@ -178,14 +221,14 @@ export function ProductAnalysis({ data }) {
   )
 }
 
-export default function ProductDetail({ sku, onBack }) {
+export default function ProductDetail({ sku, onBack, onEtaSaved }) {
   const request = useApi(purchasingUrl + '/' + encodeURIComponent(sku))
   const back = useRef(null)
   useEffect(() => { back.current?.focus() }, [])
   return (
     <div className="product-detail">
       <button className="back-button" ref={back} onClick={onBack}><Icon name="back" size={17} /> Back to purchasing recommendations</button>
-      {request.status === 'ready' ? <ProductAnalysis data={request.data} /> : <RequestState request={request} loading="Loading product analysis…" />}
+      {request.status === 'ready' ? <ProductAnalysis data={request.data} onEtaSaved={() => { request.retry(); onEtaSaved() }} /> : <RequestState request={request} loading="Loading product analysis…" />}
     </div>
   )
 }

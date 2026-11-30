@@ -72,7 +72,7 @@ export default function App() {
         </div>
       </header>
       <main className="main">
-        {sku ? <ProductDetail key={sku} sku={sku} onBack={() => setSku(null)} /> : (
+        {sku ? <ProductDetail key={sku} sku={sku} onBack={() => setSku(null)} onEtaSaved={purchasing.retry} /> : (
           <>
             <div className="page-heading">
               <h1>Inventory planner</h1>

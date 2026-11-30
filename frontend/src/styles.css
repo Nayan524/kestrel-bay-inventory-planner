@@ -202,3 +202,10 @@ th:last-child, td:last-child { padding-right: 17px; }
   .inventory-table :is(thead th:first-child, tbody th:first-child) { padding-left: 9px; }
 }
 
+
+.eta-editor summary { cursor: pointer; color: var(--teal); font-weight: 650; }
+.eta-editor form { display: grid; gap: 8px; padding: 8px 0; min-width: 172px; }
+.eta-editor label { display: grid; gap: 4px; }
+.eta-editor input { padding: 6px; border: 1px solid var(--border); border-radius: 5px; }
+.eta-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.inventory-table .cell-note { white-space: normal; }

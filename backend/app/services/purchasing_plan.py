@@ -1,11 +1,13 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
+from decimal import Decimal
 
 from app.repositories.purchasing import PurchasingData, PurchasingItemData
 from app.services.daily_demand import DailyDemandSchedule, calculate_daily_demand
 from app.services.demand_forecast import DemandForecast, forecast_weekly_demand
 from app.services.incoming_purchase_orders import (
+    ArrivalBasis,
     IncomingPurchaseOrders,
     calculate_incoming_purchase_orders,
 )
@@ -26,6 +28,13 @@ DEFAULT_COVERAGE_DAYS = 7
 
 
 @dataclass(frozen=True)
+class OverduePoShortage:
+    shortage_date: date
+    shortage_quantity: Decimal
+    overdue_quantity: Decimal
+
+
+@dataclass(frozen=True)
 class SkuRecommendation:
     source: PurchasingItemData
     inventory: SellableInventory
@@ -37,6 +46,24 @@ class SkuRecommendation:
     projection: StockoutProjection
     purchase: PurchaseQuantityRecommendation
     urgency: UrgencyClassification
+    overdue_po_shortage: OverduePoShortage | None = None
+
+
+def find_overdue_po_shortage(
+    projection: StockoutProjection, incoming: IncomingPurchaseOrders
+) -> OverduePoShortage | None:
+    if projection.projected_stockout_date is None:
+        return None
+    day = next(day for day in projection.days if day.day == projection.projected_stockout_date)
+    shortage = day.ending_backlog + (day.lost_sales or Decimal(0))
+    overdue = sum(
+        (receipt.normalized_quantity or Decimal(0) for receipt in incoming.receipts
+         if receipt.arrival_basis in (ArrivalBasis.OVERDUE_UNCONFIRMED, ArrivalBasis.PAST_CONFIRMED_DATE)),
+        Decimal(0),
+    )
+    if overdue >= shortage > 0:
+        return OverduePoShortage(day.day, shortage, overdue)
+    return None
 
 
 def build_purchasing_plan(
@@ -83,6 +110,7 @@ def build_purchasing_plan(
         sku: SkuRecommendation(
             group, inventory[sku], forecast[sku], demand[sku], incoming[sku],
             arrivals[sku], safety[sku], projection[sku], purchases[sku], urgency[sku],
+            find_overdue_po_shortage(projection[sku], incoming[sku]),
         )
         for sku, group in data.by_sku.items()
     }

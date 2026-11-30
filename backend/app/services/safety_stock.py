@@ -9,6 +9,8 @@ from app.repositories.purchasing import PurchasingData
 from app.services.demand_forecast import DemandForecast
 from app.services.new_order_arrival import NewOrderArrival
 
+ALASKA_AND_MAINE_VENDORS = frozenset({"ASP", "DLC"})
+
 
 @dataclass(frozen=True)
 class SafetyBufferPolicy:
@@ -16,6 +18,7 @@ class SafetyBufferPolicy:
     canada_days: int = 7
     overseas_days: int = 14
     vendor_overrides: Mapping[str, int] = field(default_factory=dict)
+    alaska_maine_days: int = 7
 
     def days_for(self, vendor: Vendor) -> int:
         country = vendor.country.strip().upper()
@@ -23,6 +26,8 @@ class SafetyBufferPolicy:
             "USA": self.domestic_days,
             "CANADA": self.canada_days,
         }.get(country, self.overseas_days)
+        if vendor.vendor_code in ALASKA_AND_MAINE_VENDORS:
+            default = self.alaska_maine_days
         days = self.vendor_overrides.get(vendor.vendor_code, default)
         if days < 0:
             raise ValueError(f"Safety buffer days cannot be negative for {vendor.vendor_code}")
