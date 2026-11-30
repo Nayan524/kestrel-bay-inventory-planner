@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.services.demand_forecast import HistoricalWeeklySales, SeasonalAdjustment, WeeklyDemand
 from app.services.incoming_purchase_orders import ArrivalBasis
@@ -130,8 +130,20 @@ class OrderCalculation(BaseModel):
     explanation: str
 
 
+class ItemDetails(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    category: str
+    storage: str
+    pack_size: str | None
+    shelf_life_months: int | None
+    upc: str | None
+    default_bin: str | None
+
+
 class RecommendationDetail(PlanningDates):
     summary: RecommendationSummary
+    item_details: ItemDetails
     inventory_lots: list[InventoryLotDetail]
     demand: DemandDetail
     open_purchase_orders: list[OpenPurchaseOrder]

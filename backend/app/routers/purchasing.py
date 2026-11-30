@@ -11,6 +11,7 @@ from app.schemas.purchasing import (
     DatedQuantity,
     DemandDetail,
     InventoryLotDetail,
+    ItemDetails,
     OpenCustomerOrder,
     OpenPurchaseOrder,
     OrderCalculation,
@@ -185,6 +186,7 @@ def get_recommendation(
         planning_date=data.planning_date,
         inventory_snapshot_date=data.inventory_snapshot_date,
         summary=_summary(result),
+        item_details=ItemDetails.model_validate(result.source.item),
         inventory_lots=[
             InventoryLotDetail(
                 lot_no=entry.lot.lot_no,
