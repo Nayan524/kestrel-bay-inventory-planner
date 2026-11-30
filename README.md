@@ -7,13 +7,14 @@ Dana, Kestrel Bay Seafood’s VP of Purchasing, spent half her Monday reconcilin
 - **Purchasing recommendations.** A React dashboard shows projected stockouts, new-order arrival dates, and suggested quantities by SKU. The detail view shows the inventory projection, sales history, forecasts, customer commitments, and incoming POs.
 - **Excess inventory.** The dashboard shows inventory coverage, sellable excess, expired and short-dated stock, and stock at risk of aging out. The SKU detail shows affected lots and the Harbor Cold Storage breakdown.
 - **Inbound order tracking.** Dana can confirm a PO’s arrival date from the dashboard while preserving the original vendor ETA. Phone-order creation, updates, cancellation, and BlueTide reconciliation are available through the API.
-- **Backend and data.** FastAPI serves the dashboard. SQLAlchemy and PostgreSQL store the imported BlueTide records, and Alembic manages the schema. The app uses password-protected accounts and revocable sessions.
+- **Backend and data.** FastAPI serves the dashboard. PostgreSQL is the database for the imported BlueTide records. The backend accesses it through SQLAlchemy, and Alembic manages schema changes. The app uses password-protected accounts and revocable sessions.
 
 ## Assumptions
 
 - **Starting inventory.** Use the latest complete snapshot on or before the November 16, 2026 planning date. In the sample data, that is November 15.
 - **SKU review.** Flag products that have gone 90 days without a regular customer shipment. Keep them visible while Dana checks whether they are still carried.
 - **Forecast.** Use regular sales to estimate typical demand, giving recent weeks more weight. Adjust for seasonal patterns when there is enough sales history.
+- **Customer returns.** Count only positive invoiced shipments that qualify for the forecast, which excludes negative return quantities. Use the inventory snapshot to determine whether returned stock is sellable.
 - **Daily projection.** The exports provide dates without timestamps. When a PO receipt and customer shipment fall on the same date, assume the PO arrives before the shipment. Use the earliest-expiring lots first. Treat overdue customer bookings as due on the planning date. Carry unfilled bookings forward and treat missed forecast demand as lost sales.
 - **Order sizing.** Use a seven-day purchase coverage window from estimated arrival and an eight-week excess review window by default. Round case recommendations up to whole cases. Keep projected expiry risk separate from sellable excess.
 - **Uncertain data.** Flag unresolved unit conversions and missing lot expiry dates. For an open PO with a future, unconfirmed ETA, use the later of the BlueTide date and the lead-time estimate.
@@ -24,7 +25,9 @@ Dana, Kestrel Bay Seafood’s VP of Purchasing, spent half her Monday reconcilin
 - Automated PO placement, BlueTide synchronization, and warehouse transfers. The app uses an initial load of the supplied CSV exports.
 - Harbor storage cost estimates. The exports contain neither pallet counts nor storage rates.
 
-## What I’d do next
+## Future Scope
+
+- Add charts to help Dana and Marc see sales trends and understand where inventory needs attention.
 
 - Run Dana’s Monday review with the dashboard and use her feedback to tune coverage settings, seasonal factors, and recommendations.
 - Add a repeatable BlueTide import with validation, reconciliation, and a history of refreshes.
