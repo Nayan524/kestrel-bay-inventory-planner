@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -73,6 +74,30 @@ class PurchasingData:
     history_start: date
     inventory_snapshot_date: date | None
     by_sku: dict[str, PurchasingItemData]
+
+
+def unclaimed_blue_tide_lines(
+    session: Session, item_codes: Collection[str], *, earliest_order_date: date, planning_date: date
+) -> list[PurchaseOrder]:
+    claimed = (
+        select(ManualPurchaseOrder.id)
+        .where(
+            ManualPurchaseOrder.blue_tide_po_no == PurchaseOrder.po_no,
+            ManualPurchaseOrder.blue_tide_line_no == PurchaseOrder.line_no,
+        )
+        .exists()
+    )
+    candidates = (
+        select(PurchaseOrder)
+        .where(
+            PurchaseOrder.item_code.in_(item_codes),
+            PurchaseOrder.order_date.between(earliest_order_date, planning_date),
+            PurchaseOrder.status != "CANCELLED",
+            ~claimed,
+        )
+        .order_by(PurchaseOrder.order_date, PurchaseOrder.po_no, PurchaseOrder.line_no)
+    )
+    return list(session.scalars(candidates))
 
 
 def load_purchasing_data(
@@ -197,23 +222,12 @@ def load_purchasing_data(
         by_sku[order.item_code].open_purchase_orders.append(IncomingPurchaseOrder(order, vendor))
 
     if phone_orders:
-        claimed = (
-            select(ManualPurchaseOrder.id)
-            .where(
-                ManualPurchaseOrder.blue_tide_po_no == PurchaseOrder.po_no,
-                ManualPurchaseOrder.blue_tide_line_no == PurchaseOrder.line_no,
-            )
-            .exists()
-        )
-        candidates = select(PurchaseOrder).where(
-            PurchaseOrder.item_code.in_({order.item_code for order, _ in phone_orders}),
-            PurchaseOrder.order_date.between(
-                min(order.order_date for order, _ in phone_orders), planning_date
-            ),
-            PurchaseOrder.status != "CANCELLED",
-            ~claimed,
-        )
-        for line in session.scalars(candidates):
+        for line in unclaimed_blue_tide_lines(
+            session,
+            {order.item_code for order, _ in phone_orders},
+            earliest_order_date=min(order.order_date for order, _ in phone_orders),
+            planning_date=planning_date,
+        ):
             by_sku[line.item_code].blue_tide_match_candidates.append(line)
 
     return data

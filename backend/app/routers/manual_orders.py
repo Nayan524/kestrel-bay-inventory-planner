@@ -11,9 +11,11 @@ from app.models.item import Item
 from app.models.manual_purchase_order import ManualPurchaseOrder
 from app.models.purchase_order import PurchaseOrder
 from app.models.vendor import Vendor
+from app.repositories.purchasing import unclaimed_blue_tide_lines
 from app.routers.dependencies import purchasing_session
+from app.services.manual_order_validity import matches_blue_tide_line
 from app.services.purchasing_plan import PLANNING_DATE
-from app.services.sellable_inventory import case_weight_in_pounds, normalize_quantity
+from app.services.sellable_inventory import case_weight_in_pounds
 from app.services.sku_eligibility import DANA_CONFIRMED_DISCONTINUED
 
 router = APIRouter(prefix="/api/purchasing/manual-orders", tags=["Purchasing"])
@@ -142,6 +144,38 @@ def cancel_manual_order(order_id: int, session: Database) -> ManualOrderResponse
     return _save(session, order)
 
 
+class ReconciliationCandidate(BlueTideLine):
+    model_config = ConfigDict(from_attributes=True)
+
+    vendor_code: str
+    qty_ordered: Decimal
+    uom: str
+    order_date: date
+    expected_date: date
+    status: str
+
+
+@router.get("/{order_id}/matches", response_model=list[ReconciliationCandidate])
+def list_reconciliation_candidates(order_id: int, session: Database) -> list[ReconciliationCandidate]:
+    order = _order(session, order_id)
+    if order.status != "OPEN":
+        return []
+    item = session.get(Item, order.item_code)
+    case_weight = case_weight_in_pounds(item.pack_size)
+    candidates = unclaimed_blue_tide_lines(
+        session, {order.item_code}, earliest_order_date=order.order_date,
+        planning_date=PLANNING_DATE,
+    )
+    return [
+        ReconciliationCandidate.model_validate(line)
+        for line in candidates
+        if matches_blue_tide_line(
+            order, line, selling_unit=item.sell_uom, case_weight=case_weight,
+            planning_date=PLANNING_DATE,
+        )
+    ]
+
+
 @router.post("/{order_id}/reconcile", response_model=ManualOrderResponse)
 def reconcile_manual_order(
     order_id: int, payload: BlueTideLine, session: Database
@@ -160,12 +194,15 @@ def reconcile_manual_order(
     )
     if po is None:
         raise HTTPException(status_code=404, detail="BlueTide purchase order line not found.")
-    if po.status == "CANCELLED" or (po.item_code, po.vendor_code) != (order.item_code, order.vendor_code):
-        raise HTTPException(status_code=409, detail="The BlueTide line does not match the phone order.")
     item = session.get(Item, order.item_code)
-    quantity = normalize_quantity(po.qty_ordered, po.uom, order.uom, case_weight_in_pounds(item.pack_size))
-    if quantity != order.qty_ordered:
-        raise HTTPException(status_code=409, detail="The BlueTide ordered quantity does not match the phone order.")
+    if not matches_blue_tide_line(
+        order, po, selling_unit=item.sell_uom, case_weight=case_weight_in_pounds(item.pack_size),
+        planning_date=PLANNING_DATE,
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="The BlueTide line is not eligible or its SKU and ordered quantity do not match.",
+        )
     claim = session.scalar(
         select(ManualPurchaseOrder.id).where(
             ManualPurchaseOrder.blue_tide_po_no == po_no,
