@@ -44,6 +44,8 @@ The project was set up with Python 3.11 and Node.js 24. Run the commands below i
 
 From the repository root:
 
+Run these PowerShell commands from the repository root to set up the backend locally. They create an isolated Python environment, install the backend packages, and copy the database settings template to a local .env file if one does not already exist.
+
 ```powershell
 Set-Location backend
 python -m venv .venv
@@ -66,8 +68,6 @@ Start FastAPI from `backend`:
 & .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
-Check [database health](http://127.0.0.1:8000/api/health/db) or open the [FastAPI docs](http://127.0.0.1:8000/docs). In the API docs, sign in with `POST /api/auth/login`. For sign-in and other write requests, include the `X-CSRF-Protection` header with the value `1`. The session cookie expires after eight hours. Set `AUTH_COOKIE_SECURE=true` when serving the app over HTTPS.
-
 ### Frontend
 
 In a second PowerShell window, from the repository root:
@@ -77,8 +77,6 @@ Set-Location frontend
 npm.cmd ci
 npm.cmd run dev
 ```
-
-Open [the React dashboard](http://localhost:5173) and sign in as `dana`. Vite forwards API requests to FastAPI on port 8000.
 
 ## Live React dashboard
 
