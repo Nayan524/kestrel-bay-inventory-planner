@@ -262,3 +262,14 @@ th:last-child, td:last-child { padding-right: 17px; }
 @media (max-width: 560px) {
   .sku-overview .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.weekly-demand-chart { max-width: 640px; margin: 0 auto; }
+.weekly-demand-chart svg { display: block; width: 100%; height: auto; }
+.weekly-demand-chart svg text { fill: var(--muted); font-size: 11px; }
+.weekly-demand-chart svg circle { fill: var(--teal); cursor: pointer; }
+.weekly-demand-chart svg circle:focus-visible { stroke: var(--ink); stroke-width: 2; }
+.weekly-demand-readout { min-height: 2.5em; color: var(--muted); font-size: 12px; }
+.weekly-demand-chart figcaption { text-align: center; color: var(--muted); font-size: 12px; margin: 5px 0 12px; }
+
+.suggested-order { display: grid; gap: 4px; min-width: 145px; text-align: left; padding: 10px 14px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--ink); }
+.suggested-order strong { font-size: 19px; }

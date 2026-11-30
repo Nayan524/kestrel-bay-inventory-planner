@@ -61,7 +61,7 @@ export function purchasingAction(row) {
     }
     return null
   }
-  if (row.urgency === 'Needs review') return 'Review the flagged information'
+  if (row.urgency === 'Needs review') return null
   if (row.urgency === 'Order this cycle' && positive(row.recommended_purchase_quantity)) {
     return 'Order ' + quantity(row.recommended_purchase_quantity, row.selling_unit)
   }

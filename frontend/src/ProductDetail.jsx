@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { purchasingUrl, updatePurchaseOrderEta, useApi } from './api'
 import { DataTable, Empty, Icon, RequestState } from './components'
+import WeeklyDemandChart from './WeeklyDemandChart'
 import { dateLabel, hasQuantity, label, locations, positive, quantity, unavailable } from './format'
 
 function Facts({ entries }) {
@@ -47,12 +48,13 @@ function ProjectionChart({ days, stockoutDate, unit }) {
 
   return (
     <figure className="projection-chart">
+      <p className="panel-caption">Y-axis shows how much sellable stock is expected to remain at the end of each day ({unit}).</p>
       <svg viewBox="0 0 764 225" role="img" onPointerDown={selectFromChart}
         aria-label={'Projected closing inventory. ' + (stockoutDate ? 'Expected stockout on ' + dateLabel(stockoutDate, true) : 'No dated stockout in the projection.')}>
         {[0, 0.25, 0.5, 0.75, 1].map((fraction) => {
           const value = ceiling * fraction
           return <g key={fraction}><line x1={left} x2={right} y1={y(value)} y2={y(value)} className="chart-grid" />
-            <text x={left - 10} y={y(value) + 4} textAnchor="end">{quantity(value)}</text></g>
+            <text x={left - 10} y={y(value) + 4} textAnchor="end">{quantity(value, unit)}</text></g>
         })}
         {dates.map((point, position) => <text key={point} x={x(point)} y={217}
           textAnchor={position === 0 ? 'start' : position === dates.length - 1 ? 'end' : 'middle'}>{dateLabel(days[point].day)}</text>)}
@@ -71,7 +73,7 @@ function ProjectionChart({ days, stockoutDate, unit }) {
         {index !== marker && <line className="chart-selection" x1={x(index)} x2={x(index)} y1={top} y2={bottom} />}
       </svg>
       <figcaption>
-        <span><i className="legend-line" />Closing inventory ({unit})</span>
+        <span><i className="legend-line" />Projected sellable inventory at end of day ({unit})</span>
         <span><i className="legend-receipt" />Scheduled receipt</span>
         {stockoutDate && <span className="critical-text"><i className="legend-line dashed" />Expected stockout · {dateLabel(stockoutDate, true)}</span>}
       </figcaption>
@@ -90,34 +92,15 @@ function ProjectionChart({ days, stockoutDate, unit }) {
   )
 }
 
-function DemandSections({ demand, show }) {
+function DemandSections({ demand, show, unit }) {
   return (
-    <>
-      <Section title="Demand forecast">
-        <DataTable
-          name="Weekly demand forecast" rows={demand.weekly_forecast} rowKey={(row) => row.week_start} empty="No weekly forecasts available."
-          columns={[
-            ['Week of', (row) => dateLabel(row.week_start, true)],
-            ['Season', (row) => label(row.season)],
-            ['Forecast', (row) => show(row.quantity)],
-          ]}
-        />
-        <Facts entries={[['Weighted weekly baseline', show(demand.weighted_weekly_baseline)], ['Weeks used in baseline', demand.baseline_weeks]]} />
-        {!!demand.seasonal_adjustments.length && <div className="season-factors">{demand.seasonal_adjustments.map((entry) => (
-          <span key={entry.season}>{label(entry.season)} × {quantity(entry.factor)}{!entry.estimated && ' (neutral)'}</span>
-        ))}</div>}
-      </Section>
-      <Section title="Historical weekly sales">
-        <DataTable name="Historical weekly sales" rows={[...demand.historical_weekly_sales].reverse()}
-          rowKey={(row) => row.week_start} empty="No historical shipments available."
-          columns={[
-            ['Week of', (row) => dateLabel(row.week_start, true)],
-            ['Season', (row) => label(row.season)],
-            ['Shipped', (row) => show(row.quantity)],
-          ]}
-        />
-      </Section>
-    </>
+    <Section title="Weekly demand forecast">
+      <WeeklyDemandChart weeks={demand.weekly_forecast} unit={unit} series="Forecast demand" empty="No weekly forecasts available." />
+      <Facts entries={[['Weighted weekly baseline', show(demand.weighted_weekly_baseline)], ['Weeks used in baseline', demand.baseline_weeks]]} />
+      {!!demand.seasonal_adjustments.length && <div className="season-factors">{demand.seasonal_adjustments.map((entry) => (
+        <span key={entry.season}>{label(entry.season)} × {quantity(entry.factor)}{!entry.estimated && ' (neutral)'}</span>
+      ))}</div>}
+    </Section>
   )
 }
 
@@ -185,7 +168,10 @@ export function ProductAnalysis({ data, onEtaSaved, refreshing, refreshError, on
         <div><p className="detail-sku">{row.item_code}</p><h1>{row.description}</h1>
           <p className="muted">{row.vendor_name} · {row.effective_lead_time_days == null ? 'Lead time unavailable' : row.effective_lead_time_days + '-day lead time'}</p>
         </div>
-
+        <div className="suggested-order">
+          <span>Suggested order</span>
+          <strong>{show(order.recommended_purchase_quantity)}</strong>
+        </div>
       </div>
       <Section title="SKU information" className="sku-overview">
         <Facts entries={[
@@ -227,11 +213,11 @@ export function ProductAnalysis({ data, onEtaSaved, refreshing, refreshError, on
             ['On hand', (lot) => quantity(lot.original_quantity, lot.original_unit)],
             ['Sellable', (lot) => show(lot.normalized_sellable_quantity)],
             ['Expires', (lot) => dateLabel(lot.expiry_date, true)],
-            ['Status', (lot) => <>{label(lot.status)}{lot.exclusion_reason && <small className="cell-note">{lot.exclusion_reason}</small>}</>],
+            ['Status', (lot) => <>{label(lot.status)}{!['expired', 'insufficient_shelf_life'].includes(lot.status) && lot.exclusion_reason && <small className="cell-note">{lot.exclusion_reason}</small>}</>],
           ]}
         />
       </Section>
-      <div className="detail-grid supporting-detail"><DemandSections demand={data.demand} show={show} /></div>
+      <DemandSections demand={data.demand} show={show} unit={row.selling_unit} />
       <Section title="Customer commitments">
         <DataTable name="Open customer commitments" rows={data.demand.open_customer_orders}
           rowKey={(entry) => entry.order_no + ':' + entry.line_no} empty="No open customer orders for this SKU."
