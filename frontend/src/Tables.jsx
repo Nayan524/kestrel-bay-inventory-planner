@@ -3,11 +3,11 @@ import { paginate, Pagination } from './Pagination'
 import { coverageLabel, dateLabel, hasHarborAlert, positive, purchasingAction, quantity, stockoutLabel, urgencyOrder } from './format'
 
 const purchasingHeaders = [
-  'Product / SKU', 'Expected stockout', 'New order arrival', 'Suggested order', 'Next step',
+  'Product / SKU', 'Expected stockout', 'New order arrival', 'Suggested order', 'Action',
 ]
 const excessHeaders = [
   'Product / SKU', 'Coverage',
-  'Excess', 'Expired', 'Short-dated', 'At risk', 'Harbor stock', 'Next step',
+  'Excess', 'Expired', 'Short-dated', 'At risk', 'Harbor stock', 'Action',
 ]
 
 function ProductButton({ row, onClick }) {
@@ -130,11 +130,11 @@ export function ExcessTable({ data, onOpen, search, setSearch, filter, setFilter
             <td>{quantity(row.at_risk_quantity, row.selling_unit)}</td>
             <td>{quantity(row.harbor.total_physical_inventory, row.selling_unit)}</td>
             <td className="next-step-cell">
-              {row.recommended_actions.length || row.data_quality_warnings.length
+              {row.recommended_actions.length
                 ? <button type="button" className="next-step-link" onClick={() => onOpen(row.item_code)}>
-                    {row.recommended_actions[0] || 'Review the flagged information'}
+                    {row.recommended_actions[0]}
                   </button>
-                : 'No action'}
+                : row.data_quality_warnings.length ? '—' : 'No action'}
             </td>
           </tr>
         ))}

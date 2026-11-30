@@ -12,8 +12,8 @@ Dana, Kestrel Bay Seafood’s VP of Purchasing, spent half her Monday reconcilin
 ## Assumptions
 
 - **Starting inventory.** Use the latest complete snapshot on or before the November 16, 2026 planning date. In the sample data, that is November 15.
-- **SKU review.** Use 90 days without qualifying shipments as a review signal. Keep the SKU visible while its status is checked.
-- **Forecast.** Weight usable nonseasonal weeks with an eight-week half-life. Use a neutral seasonal factor when there is too little history to estimate one.
+- **SKU review.** Flag products that have gone 90 days without a regular customer shipment. Keep them visible while Dana checks whether they are still carried.
+- **Forecast.** Use regular sales to estimate typical demand, giving recent weeks more weight. Adjust for seasonal patterns when there is enough sales history.
 - **Daily projection.** The exports provide dates without timestamps. When a PO receipt and customer shipment fall on the same date, assume the PO arrives before the shipment. Use the earliest-expiring lots first. Treat overdue customer bookings as due on the planning date. Carry unfilled bookings forward and treat missed forecast demand as lost sales.
 - **Order sizing.** Use a seven-day purchase coverage window from estimated arrival and an eight-week excess review window by default. Round case recommendations up to whole cases. Keep projected expiry risk separate from sellable excess.
 - **Uncertain data.** Flag unresolved unit conversions and missing lot expiry dates. For an open PO with a future, unconfirmed ETA, use the later of the BlueTide date and the lead-time estimate.
