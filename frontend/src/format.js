@@ -25,8 +25,7 @@ export function quantity(value, unit) {
   if (!hasQuantity(value)) return unavailable
   const text = numberFormat.format(Number(value))
   if (!unit) return text
-  if (unit === 'CS') return text + (Number(value) === 1 ? ' case' : ' cases')
-  return text + ' ' + unit.toLowerCase()
+  return text + ' ' + unit.toUpperCase()
 }
 
 export function label(value) {
@@ -52,5 +51,20 @@ export function coverageLabel(coverage) {
   if (coverage.covered_days === null || coverage.covered_days === undefined) return unavailable
   const lowerBound = ['covers_horizon', 'incomplete_demand'].includes(coverage.status)
   return (lowerBound ? 'At least ' : '') + coverage.covered_days + ' days'
+}
+
+export function purchasingAction(row) {
+  if (row.urgency === 'Critical') {
+    if (row.overdue_po_shortage) return 'Confirm an overdue delivery'
+    if (positive(row.scheduled_incoming_quantity) || positive(row.known_unscheduled_incoming_quantity)) {
+      return 'Ask the vendor to expedite delivery'
+    }
+    return null
+  }
+  if (row.urgency === 'Needs review') return 'Review the flagged information'
+  if (row.urgency === 'Order this cycle' && positive(row.recommended_purchase_quantity)) {
+    return 'Order ' + quantity(row.recommended_purchase_quantity, row.selling_unit)
+  }
+  return 'No purchase needed this cycle'
 }
 

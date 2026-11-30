@@ -1,3 +1,4 @@
+import { paginate, Pagination, usePage } from './Pagination'
 import { unavailable } from './format'
 
 export function Icon({ name, size = 18 }) {
@@ -39,16 +40,21 @@ export function Empty({ children }) {
 }
 
 export function DataTable({ columns, rows, empty, rowKey, name }) {
+  const pagination = usePage()
+  const page = paginate(rows, pagination.page, pagination.pageSize)
   if (!rows.length) return <Empty>{empty}</Empty>
   return (
-    <div className="table-scroll" tabIndex={0} role="region" aria-label={name}>
-      <table className="detail-table">
-        <thead><tr>{columns.map(([title]) => <th key={title} scope="col">{title}</th>)}</tr></thead>
-        <tbody>{rows.map((row) => (
-          <tr key={rowKey(row)}>{columns.map(([title, render]) => <td key={title}>{render(row)}</td>)}</tr>
-        ))}</tbody>
-      </table>
-    </div>
+    <>
+      <div className="table-scroll" tabIndex={0} role="region" aria-label={name}>
+        <table className="detail-table">
+          <thead><tr>{columns.map(([title]) => <th key={title} scope="col">{title}</th>)}</tr></thead>
+          <tbody>{page.rows.map((row) => (
+            <tr key={rowKey(row)}>{columns.map(([title, render]) => <td key={title}>{render(row)}</td>)}</tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <Pagination name={name} controls={pagination} result={page} />
+    </>
   )
 }
 
