@@ -1,4 +1,7 @@
+from pathlib import Path
+
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -31,3 +34,7 @@ def database_health() -> dict[str, str]:
         ) from None
     return {"status": "ok"}
 
+
+static_dir = Path(__file__).resolve().parents[1] / "static"
+if static_dir.is_dir():
+    app.mount("/", StaticFiles(directory=static_dir, html=True), name="frontend")
