@@ -32,7 +32,7 @@ Dana, Kestrel Bay Seafood’s VP of Purchasing, spent half her Monday reconcilin
 
 ## How I used AI
 
-I used **OpenAI Codex** to review the kickoff transcript and profile the CSV exports, draft and implement the backend and React dashboard, and help verify the import, planning calculations, and frontend build. I used the kickoff and Dana’s later clarifications to guide business rules such as SKU eligibility, supplier buffers, and overdue PO handling.
+I used **OpenAI Codex** to profile the CSV exports, draft and implement the backend and React dashboard, and help verify the import, planning calculations, and frontend build. I used the kickoff and Dana’s later clarifications to guide business rules such as SKU eligibility, supplier buffers, and overdue PO handling.
 
 ## Local development
 
