@@ -98,7 +98,8 @@ class DemandDetail(BaseModel):
 
 class OpenPurchaseOrder(BaseModel):
     po_no: str
-    line_no: int
+    line_no: int | None
+    source: str = "blue_tide"
     vendor_code: str
     vendor_name: str
     ordered_quantity: Decimal

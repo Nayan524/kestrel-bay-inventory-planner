@@ -201,7 +201,7 @@ export function ProductAnalysis({ data, onEtaSaved }) {
         <DataTable name="Incoming purchase orders" rows={data.open_purchase_orders}
           rowKey={(entry) => entry.po_no + ':' + entry.line_no} empty="No outstanding purchase orders for this SKU."
           columns={[
-            ['PO / line', (entry) => entry.po_no + ' · ' + entry.line_no],
+            ['PO / line', (entry) => entry.source === 'manual' ? entry.po_no + ' · Phone order' : entry.po_no + ' · ' + entry.line_no],
             ['Vendor', (entry) => entry.vendor_name],
             ['Ordered', (entry) => quantity(entry.ordered_quantity, entry.original_unit)],
             ['Received', (entry) => quantity(entry.received_quantity, entry.original_unit)],
@@ -211,7 +211,7 @@ export function ProductAnalysis({ data, onEtaSaved }) {
             ['Basis', (entry) => label(entry.arrival_basis)],
             ['Confirmed ETA', (entry) => entry.confirmed_arrival_date
               ? dateLabel(entry.confirmed_arrival_date, true) : 'Unconfirmed'],
-            ['Update ETA', (entry) => (
+            ['Update ETA', (entry) => entry.source === 'manual' ? '—' : (
               <PurchaseOrderEtaEditor order={entry} planningDate={data.planning_date} onSaved={onEtaSaved} />
             )],
           ]}

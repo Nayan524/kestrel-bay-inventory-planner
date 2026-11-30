@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import Decimal
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
@@ -7,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models.customer import Customer
 from app.models.inventory_on_hand import InventoryOnHand
 from app.models.item import Item
+from app.models.manual_purchase_order import ManualPurchaseOrder
 from app.models.purchase_order import PurchaseOrder
 from app.models.sales_line import SalesLine
 from app.models.vendor import Vendor
@@ -27,8 +29,30 @@ class SalesRecord:
 
 @dataclass(frozen=True)
 class IncomingPurchaseOrder:
-    line: PurchaseOrder
+    line: PurchaseOrder | ManualPurchaseOrder
     vendor: Vendor
+
+    @property
+    def manual(self) -> bool:
+        return isinstance(self.line, ManualPurchaseOrder)
+
+    @property
+    def po_no(self) -> str:
+        if isinstance(self.line, ManualPurchaseOrder):
+            return f"PHONE-{self.line.id}"
+        return self.line.po_no
+
+    @property
+    def line_no(self) -> int | None:
+        if isinstance(self.line, ManualPurchaseOrder):
+            return None
+        return self.line.line_no
+
+    @property
+    def qty_received(self) -> Decimal:
+        if isinstance(self.line, ManualPurchaseOrder):
+            return Decimal(0)
+        return self.line.qty_received
 
 
 @dataclass
@@ -156,5 +180,18 @@ def load_purchasing_data(
         by_sku[line.item_code].open_purchase_orders.append(
             IncomingPurchaseOrder(line=line, vendor=vendor)
         )
+
+    manual_orders = (
+        select(ManualPurchaseOrder, Vendor)
+        .join(Vendor, ManualPurchaseOrder.vendor_code == Vendor.vendor_code)
+        .where(
+            ManualPurchaseOrder.item_code.in_(item_codes),
+            ManualPurchaseOrder.status == "OPEN",
+            ManualPurchaseOrder.order_date <= planning_date,
+        )
+        .order_by(ManualPurchaseOrder.item_code, ManualPurchaseOrder.expected_date, ManualPurchaseOrder.id)
+    )
+    for order, vendor in session.execute(manual_orders):
+        by_sku[order.item_code].open_purchase_orders.append(IncomingPurchaseOrder(order, vendor))
 
     return data

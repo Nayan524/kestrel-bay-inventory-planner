@@ -103,12 +103,13 @@ def _warnings(result: SkuRecommendation) -> list[str]:
         if commitment.normalized_quantity is None:
             warnings.append(f"Order {commitment.line.order_no} line {commitment.line.line_no} has an unverified unit conversion.")
     for receipt in result.incoming.receipts:
-        line = receipt.order.line
+        order = receipt.order
+        reference = order.po_no if order.manual else f"{order.po_no} line {order.line_no}"
         if receipt.effective_arrival_date is None:
             reason = receipt.arrival_basis.value.replace("_", " ")
-            warnings.append(f"PO {line.po_no} line {line.line_no} is unscheduled ({reason}).")
+            warnings.append(f"PO {reference} is unscheduled ({reason}).")
         if receipt.normalized_quantity is None:
-            warnings.append(f"PO {line.po_no} line {line.line_no} has an unverified unit conversion.")
+            warnings.append(f"PO {reference} has an unverified unit conversion.")
     if result.arrival.requires_review:
         warnings.append("No usable lead time is available for the default vendor.")
     for week in result.safety_stock.missing_forecast_weeks:
@@ -231,12 +232,13 @@ def get_recommendation(
         ),
         open_purchase_orders=[
             OpenPurchaseOrder(
-                po_no=receipt.order.line.po_no,
-                line_no=receipt.order.line.line_no,
+                po_no=receipt.order.po_no,
+                line_no=receipt.order.line_no,
+                source="manual" if receipt.order.manual else "blue_tide",
                 vendor_code=receipt.order.vendor.vendor_code,
                 vendor_name=receipt.order.vendor.vendor_name,
                 ordered_quantity=receipt.order.line.qty_ordered,
-                received_quantity=receipt.order.line.qty_received,
+                received_quantity=receipt.order.qty_received,
                 outstanding_quantity=receipt.outstanding_quantity,
                 original_unit=receipt.order.line.uom,
                 normalized_outstanding_quantity=receipt.normalized_quantity,

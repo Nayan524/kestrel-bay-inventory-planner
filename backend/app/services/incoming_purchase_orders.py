@@ -15,6 +15,7 @@ DEFAULT_LEAD_TIME_DAYS = {"BXE": 84, "AFS": 42, "MNP": 14, "DLC": 21}
 class ArrivalBasis(StrEnum):
     CONFIRMED = "confirmed"
     RECORDED_ETA = "recorded_eta"
+    MANUAL_VENDOR_ETA = "manual_vendor_eta"
     VENDOR_LEAD_TIME = "vendor_lead_time"
     OVERDUE_UNCONFIRMED = "overdue_unconfirmed"
     PAST_CONFIRMED_DATE = "past_confirmed_date"
@@ -67,6 +68,9 @@ def _effective_arrival(
     if order.line.expected_date < planning_date:
         return None, ArrivalBasis.OVERDUE_UNCONFIRMED
 
+    if order.manual:
+        return order.line.expected_date, ArrivalBasis.MANUAL_VENDOR_ETA
+
     lead_time = effective_vendor_lead_time_days(order.vendor)
     if lead_time is None:
         return None, ArrivalBasis.MISSING_LEAD_TIME
@@ -90,22 +94,26 @@ def calculate_incoming_purchase_orders(
         by_date: dict[date, Decimal] = defaultdict(Decimal)
         known_unscheduled = Decimal(0)
         receipts = []
-        seen: set[tuple[str, int]] = set()
+        seen: set[tuple[bool, str, int | None]] = set()
 
         for order in group.open_purchase_orders:
             line = order.line
             if line.status != "OPEN":
                 continue
-            key = (line.po_no, line.line_no)
+            key = (order.manual, order.po_no, order.line_no)
             if key in seen:
                 continue
             seen.add(key)
-            outstanding = line.qty_ordered - line.qty_received
+            outstanding = line.qty_ordered - order.qty_received
             if outstanding <= 0:
                 continue
 
             quantity = normalize_quantity(outstanding, line.uom, selling_unit, case_weight)
-            confirmed_date = confirmed_arrivals.get(key, line.confirmed_arrival_date)
+            confirmed_date = (
+                None if order.manual else confirmed_arrivals.get(
+                    (order.po_no, order.line_no), line.confirmed_arrival_date
+                )
+            )
             arrival_date, basis = _effective_arrival(order, data.planning_date, confirmed_date)
             receipts.append(
                 PurchaseOrderReceipt(
