@@ -73,6 +73,7 @@ export function PurchasingTable({ items, onOpen, search, setSearch, filter, setF
               {row.next_scheduled_receipt && <small className="cell-note">Next {dateLabel(row.next_scheduled_receipt.date)}</small>}
               {positive(row.known_unscheduled_incoming_quantity) && <small className="cell-note caution">+ {quantity(row.known_unscheduled_incoming_quantity, row.selling_unit)} unscheduled</small>}
               {row.overdue_po_shortage && <small className="cell-note caution">Confirm ETA: overdue stock could cover shortage</small>}
+              {row.manual_order_warnings?.map((warning) => <small key={warning} className="cell-note caution">{warning}</small>)}
             </td>
             <td className={row.urgency === 'Critical' ? 'critical-text' : ''}>{stockoutLabel(row)}</td>
             <td>{dateLabel(row.earliest_new_order_arrival_date, true)}</td>

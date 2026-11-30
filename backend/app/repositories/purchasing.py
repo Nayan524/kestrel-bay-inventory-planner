@@ -64,6 +64,7 @@ class PurchasingItemData:
     open_commitments: list[SalesRecord] = field(default_factory=list)
     open_purchase_orders: list[IncomingPurchaseOrder] = field(default_factory=list)
     eligibility: SkuEligibility | None = None
+    blue_tide_match_candidates: list[PurchaseOrder] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -191,7 +192,28 @@ def load_purchasing_data(
         )
         .order_by(ManualPurchaseOrder.item_code, ManualPurchaseOrder.expected_date, ManualPurchaseOrder.id)
     )
-    for order, vendor in session.execute(manual_orders):
+    phone_orders = list(session.execute(manual_orders))
+    for order, vendor in phone_orders:
         by_sku[order.item_code].open_purchase_orders.append(IncomingPurchaseOrder(order, vendor))
+
+    if phone_orders:
+        claimed = (
+            select(ManualPurchaseOrder.id)
+            .where(
+                ManualPurchaseOrder.blue_tide_po_no == PurchaseOrder.po_no,
+                ManualPurchaseOrder.blue_tide_line_no == PurchaseOrder.line_no,
+            )
+            .exists()
+        )
+        candidates = select(PurchaseOrder).where(
+            PurchaseOrder.item_code.in_({order.item_code for order, _ in phone_orders}),
+            PurchaseOrder.order_date.between(
+                min(order.order_date for order, _ in phone_orders), planning_date
+            ),
+            PurchaseOrder.status != "CANCELLED",
+            ~claimed,
+        )
+        for line in session.scalars(candidates):
+            by_sku[line.item_code].blue_tide_match_candidates.append(line)
 
     return data

@@ -77,11 +77,12 @@ def _summary(result: SkuRecommendation) -> RecommendationSummary:
         suggested_action=result.urgency.suggested_action,
         eligibility=result.source.eligibility,
         overdue_po_shortage=result.overdue_po_shortage,
+        manual_order_warnings=result.incoming.manual_order_warnings,
     )
 
 
 def _warnings(result: SkuRecommendation) -> list[str]:
-    warnings = []
+    warnings = list(result.incoming.manual_order_warnings)
     if result.source.eligibility is not None:
         warnings.extend(result.source.eligibility.warnings)
     if result.inventory.quantity is None:

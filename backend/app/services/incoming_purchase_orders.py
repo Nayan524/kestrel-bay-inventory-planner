@@ -6,6 +6,7 @@ from decimal import Decimal
 from enum import StrEnum
 
 from app.models.vendor import Vendor
+from app.services.manual_order_validity import assess_manual_orders
 from app.repositories.purchasing import IncomingPurchaseOrder, PurchasingData
 from app.services.sellable_inventory import case_weight_in_pounds, normalize_quantity
 
@@ -42,6 +43,7 @@ class IncomingPurchaseOrders:
     by_arrival_date: dict[date, Decimal]
     receipts: tuple[PurchaseOrderReceipt, ...]
     known_unscheduled_quantity: Decimal
+    manual_order_warnings: tuple[str, ...] = ()
 
 
 def effective_vendor_lead_time_days(vendor: Vendor) -> int | None:
@@ -91,6 +93,7 @@ def calculate_incoming_purchase_orders(
     for sku, group in data.by_sku.items():
         selling_unit = group.item.sell_uom
         case_weight = case_weight_in_pounds(group.item.pack_size)
+        excluded_manual, manual_warnings = assess_manual_orders(group, data.planning_date, case_weight)
         by_date: dict[date, Decimal] = defaultdict(Decimal)
         known_unscheduled = Decimal(0)
         receipts = []
@@ -98,7 +101,7 @@ def calculate_incoming_purchase_orders(
 
         for order in group.open_purchase_orders:
             line = order.line
-            if line.status != "OPEN":
+            if line.status != "OPEN" or (order.manual and order.po_no in excluded_manual):
                 continue
             key = (order.manual, order.po_no, order.line_no)
             if key in seen:
@@ -136,6 +139,7 @@ def calculate_incoming_purchase_orders(
             by_arrival_date=dict(sorted(by_date.items())),
             receipts=tuple(receipts),
             known_unscheduled_quantity=known_unscheduled,
+            manual_order_warnings=manual_warnings,
         )
     return results
 

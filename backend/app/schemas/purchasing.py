@@ -42,6 +42,7 @@ class RecommendationSummary(BaseModel):
     suggested_action: str | None
     eligibility: SkuEligibility | None = None
     overdue_po_shortage: OverduePoShortage | None = None
+    manual_order_warnings: tuple[str, ...] = ()
 
 
 class PlanningDates(BaseModel):
