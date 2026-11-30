@@ -1,18 +1,18 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.database import engine
+from app.routers.auth import require_session, router as auth_router
 from app.routers.inventory import router as inventory_router
 from app.routers.manual_orders import router as manual_orders_router
 from app.routers.purchase_orders import router as purchase_orders_router
 from app.routers.purchasing import router as purchasing_router
 
 app = FastAPI(title="Kestrel Bay Inventory Planner")
-app.include_router(purchasing_router)
-app.include_router(inventory_router)
-app.include_router(purchase_orders_router)
-app.include_router(manual_orders_router)
+app.include_router(auth_router)
+for router in (purchasing_router, inventory_router, purchase_orders_router, manual_orders_router):
+    app.include_router(router, dependencies=[Depends(require_session)])
 
 
 @app.get("/api/health")

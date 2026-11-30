@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     db_name: str = "kestrel_bay_inventory"
     db_user: str = "postgres"
     db_password: SecretStr = SecretStr("")
+    auth_cookie_secure: bool = False
 
     @property
     def database_url(self) -> URL:

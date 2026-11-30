@@ -143,7 +143,7 @@ class ExcessInventoryTests(TestCase):
 
     def test_backend_route_uses_configurable_coverage(self):
         path = app.openapi()["paths"]["/api/inventory/excess"]["get"]
-        parameter, = path["parameters"]
+        parameter = next(param for param in path["parameters"] if param["name"] == "coverage_weeks")
         self.assertEqual(parameter["schema"]["default"], 8)
         report = get_excess_inventory(source(), coverage_weeks=4)
         self.assertEqual(report.coverage_weeks, 4)
