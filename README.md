@@ -11,13 +11,12 @@ Dana, Kestrel Bay Seafood’s VP of Purchasing, spent half her Monday reconcilin
 
 ## Assumptions
 
-- The planning date is **November 16, 2026**. Use the latest full inventory snapshot on or before that date, **November 15** in the supplied data.
-- Plan for frozen, nonlegacy SKUs. Dana confirmed `LOB-MEAT` and `PAN-PORT4` are active and `SHR-6170` is discontinued. Other frozen SKUs with uncertain status or no qualifying shipments in 90 days stay visible for review.
-- Pool sellable inventory across New Bedford, Providence, and Harbor. Exclude holds, damage, and lots with less than six calendar months remaining from standard-sale stock. Consume eligible lots by earliest expiry first.
-- Use the SKU’s selling unit. Convert cases and pounds only when a reliable case weight is available. Round recommended case purchases up to whole cases.
-- Forecast from qualifying invoiced shipments using a recency-weighted baseline and seasonal adjustments. Exclude samples, credits, internal transfers, and the one-off cruise order. Count booked customer orders once and treat overdue bookings as due on the planning date.
-- Use Dana’s vendor lead-time overrides and safety buffers of **14 days overseas** and **seven days for Canada, Alaska, and Maine**. The default purchase coverage period is seven days from arrival, and the default excess window is eight weeks. Excess excludes stock already assigned to expiry risk.
-- Keep overdue POs out of the dated projection until an ETA is confirmed. Count phone orders for up to 14 days or until a matching BlueTide line appears. Match on SKU and equivalent ordered quantity, and flag ambiguous matches for review.
+- **Starting inventory.** Use the latest complete snapshot on or before the November 16, 2026 planning date. In the sample data, that is November 15.
+- **SKU review.** Use 90 days without qualifying shipments as a review signal. Keep the SKU visible while its status is checked.
+- **Forecast.** Weight usable nonseasonal weeks with an eight-week half-life. Use a neutral seasonal factor when there is too little history to estimate one.
+- **Daily projection.** The exports provide dates without timestamps. When a PO receipt and customer shipment fall on the same date, assume the PO arrives before the shipment. Use the earliest-expiring lots first. Treat overdue customer bookings as due on the planning date. Carry unfilled bookings forward and treat missed forecast demand as lost sales.
+- **Order sizing.** Use a seven-day purchase coverage window from estimated arrival and an eight-week excess review window by default. Round case recommendations up to whole cases. Keep projected expiry risk separate from sellable excess.
+- **Uncertain data.** Flag unresolved unit conversions and missing lot expiry dates. For an open PO with a future, unconfirmed ETA, use the later of the BlueTide date and the lead-time estimate.
 
 ## Out of scope
 
