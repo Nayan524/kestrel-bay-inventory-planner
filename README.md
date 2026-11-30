@@ -28,7 +28,6 @@ Dana, Kestrel Bay Seafood’s VP of Purchasing, spent half her Monday reconcilin
 ## Future Scope
 
 - Add charts to help Dana and Marc see sales trends and understand where inventory needs attention.
-
 - Run Dana’s Monday review with the dashboard and use her feedback to tune coverage settings, seasonal factors, and recommendations.
 - Add a repeatable BlueTide import with validation, reconciliation, and a history of refreshes.
 - Add dashboard controls for phone-order management and reconciliation, then verify the full Monday workflow in a browser.
@@ -80,3 +79,7 @@ npm.cmd run dev
 ```
 
 Open [the React dashboard](http://localhost:5173) and sign in as `dana`. Vite forwards API requests to FastAPI on port 8000.
+
+## Live React dashboard
+
+- [https://kestrel-bay-inventory-planner.onrender.com/](https://kestrel-bay-inventory-planner.onrender.com/)
